@@ -5,7 +5,17 @@ const TEST_COUNT = 20
 
 export default function TestSession({ deck, onBack }) {
   const count = deck.testCount ?? TEST_COUNT
-  const [questions] = useState(() => shuffle(deck.cards).slice(0, Math.min(count, deck.cards.length)))
+  const [attempt, setAttempt] = useState(() => ({
+    number: 1,
+    questions: shuffle(deck.cards).slice(0, count),
+  }))
+
+  return <TestAttempt key={attempt.number} deck={deck} questions={attempt.questions}
+    retry={attempt.number > 1} onBack={onBack}
+    onRetry={cards => setAttempt({ number: attempt.number + 1, questions: shuffle(cards) })} />
+}
+
+function TestAttempt({ deck, questions, retry, onBack, onRetry }) {
   const [index, setIndex] = useState(0)
   const [selected, setSelected] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
@@ -36,7 +46,7 @@ export default function TestSession({ deck, onBack }) {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [selected, confirmed, done, index])
+  }, [selected, confirmed, done, index, animating])
 
   function handleSelect(letter) {
     if (confirmed || animating) return
@@ -48,12 +58,9 @@ export default function TestSession({ deck, onBack }) {
     const isCorrect = selected === current.correct
     setConfirmed(true)
     setAnswers(prev => [...prev, {
-      id: current.id,
+      card: current,
       correct: isCorrect,
       chosen: selected,
-      expected: current.correct,
-      question: current.question,
-      options: current.options,
     }])
   }
 
@@ -95,13 +102,13 @@ export default function TestSession({ deck, onBack }) {
           <p className="ts-deck-label">{deck.emoji} {deck.name} · Przegląd</p>
           <div className={`ts-question-card ${item.correct ? 'ts-card-ok' : 'ts-card-err'}`} style={{ '--c': color }}>
             <span className="ts-q-num">Pyt. {reviewIndex + 1}</span>
-            <p className="ts-question-text">{item.question}</p>
+            <p className="ts-question-text">{item.card.question}</p>
           </div>
 
           <div className="ts-options">
-            {item.options.map((text, i) => {
+            {item.card.options.map((text, i) => {
               const letter = 'ABCD'[i]
-              const isCorrect = letter === item.expected
+              const isCorrect = letter === item.card.correct
               const isChosen = letter === item.chosen
               const isWrong = isChosen && !isCorrect
               return (
@@ -122,9 +129,17 @@ export default function TestSession({ deck, onBack }) {
             <div className="ts-review-dots">
               {answers.map((a, i) => (
                 <button key={i} onClick={() => setReviewIndex(i)}
+                  aria-label={`Pytanie ${i + 1}: ${a.correct ? 'poprawne' : 'błędne'}`}
+                  aria-current={i === reviewIndex ? 'step' : undefined}
                   className={`ts-dot ${i === reviewIndex ? 'active' : ''} ${a.correct ? 'dot-ok' : 'dot-err'}`} />
               ))}
             </div>
+            <select className="ts-review-picker" aria-label="Przejdź do pytania"
+              value={reviewIndex} onChange={e => setReviewIndex(Number(e.target.value))}>
+              {answers.map((a, i) => (
+                <option key={i} value={i}>{i + 1} · {a.correct ? 'poprawne' : 'błędne'}</option>
+              ))}
+            </select>
             <button className="ts-nav-btn" onClick={() => setReviewIndex(i => Math.min(total - 1, i + 1))} disabled={reviewIndex === total - 1}>Następne →</button>
           </div>
         </div>
@@ -141,8 +156,8 @@ export default function TestSession({ deck, onBack }) {
       <div className="ts-done-wrap">
         <div className="ts-done-card">
           <div className="ts-done-emoji">{pct >= 90 ? '🏆' : pct >= 70 ? '💪' : pct >= 50 ? '📖' : '🎯'}</div>
-          <h2 className="ts-done-title">Wynik testu</h2>
-          <p className="ts-done-sub">{deck.emoji} {deck.name} · {total} pytań</p>
+          <h2 className="ts-done-title">{retry ? 'Wynik poprawki' : 'Wynik testu'}</h2>
+          <p className="ts-done-sub">{deck.emoji} {deck.name} · Liczba pytań: {total}</p>
 
           <div className="ts-done-score-ring" style={{ '--c': color, '--pct': pct }}>
             <svg viewBox="0 0 100 100" className="ts-ring-svg">
@@ -170,7 +185,13 @@ export default function TestSession({ deck, onBack }) {
           </div>
 
           <div className="ts-done-actions">
-            <button className="ts-done-btn ts-done-btn-primary" style={{ '--c': color }}
+            {wrongAnswers.length > 0 && (
+              <button className="ts-done-btn ts-done-btn-primary" style={{ '--c': color }}
+                onClick={() => onRetry(wrongAnswers.map(a => a.card))}>
+                Powtórz błędne pytania ({wrongAnswers.length})
+              </button>
+            )}
+            <button className={`ts-done-btn ${wrongAnswers.length ? 'ts-done-btn-secondary' : 'ts-done-btn-primary'}`} style={{ '--c': color }}
               onClick={() => { setReviewIndex(0); setReviewMode(true) }}>
               🔍 Przejrzyj odpowiedzi
             </button>
@@ -184,8 +205,8 @@ export default function TestSession({ deck, onBack }) {
               <p className="ts-done-wrong-title">Błędne odpowiedzi ({wrongAnswers.length})</p>
               {wrongAnswers.map((a, i) => (
                 <div key={i} className="ts-done-wrong-item">
-                  <p className="ts-done-wrong-q">{a.question}</p>
-                  <p className="ts-done-wrong-a">Twoja: <strong>{a.chosen}</strong> · Poprawna: <strong className="ts-ok-letter">{a.expected}</strong></p>
+                  <p className="ts-done-wrong-q">{a.card.question}</p>
+                  <p className="ts-done-wrong-a">Twoja: <strong>{a.chosen}</strong> · Poprawna: <strong className="ts-ok-letter">{a.card.correct}</strong></p>
                 </div>
               ))}
             </div>
@@ -215,7 +236,7 @@ export default function TestSession({ deck, onBack }) {
       </div>
 
       <div className={`ts-body ${animating ? 'ts-body-exit' : 'ts-body-enter'}`}>
-        <p className="ts-deck-label">{deck.emoji} {deck.name}</p>
+        <p className="ts-deck-label">{deck.emoji} {deck.name}{retry && ' · Poprawka'}</p>
 
         <div className={`ts-question-card ${confirmed ? (selected === current.correct ? 'ts-card-ok' : 'ts-card-err') : ''}`} style={{ '--c': color }}>
           <span className="ts-q-num">Pytanie {index + 1} z {total}</span>
@@ -276,4 +297,3 @@ export default function TestSession({ deck, onBack }) {
     </div>
   )
 }
-
