@@ -1,12 +1,12 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { cardKey } from './helpers'
 
-export default function DeckOverview({ deck, cardStates, onBack, onResetDeck, onRescheduleCard }) {
+export default function DeckOverview({ deck, cardStates, onBack, onResetDeck, onRescheduleCard, onStart }) {
   const now = Date.now()
   const enriched = deck.cards.map(c => ({ ...c, ...cardStates[cardKey(c)] }))
   const due = enriched.filter(c => c.dueDate <= now).length
   const learned = enriched.filter(c => c.repetitions >= 1).length
-  const [confirmReset, setConfirmReset] = useState(false)
+  const scope = deck.id === 'flash-all' ? 'fiszek we wszystkich działach' : `fiszek w dziale „${deck.name}”`
 
   return (
     <div className="deck-overview">
@@ -20,13 +20,13 @@ export default function DeckOverview({ deck, cardStates, onBack, onResetDeck, on
           <div className="hero-stat"><span className="hero-stat-n">{due}</span><span className="hero-stat-l">Do powtórki</span></div>
           <div className="hero-stat"><span className="hero-stat-n">{learned}</span><span className="hero-stat-l">Poznane</span></div>
         </div>
-        <button
-          className={`btn-reset-hero ${confirmReset ? 'confirming' : ''}`}
-          onClick={() => { if (confirmReset) { onResetDeck(deck.id); setConfirmReset(false) } else setConfirmReset(true) }}
-          onBlur={() => setConfirmReset(false)}
-        >
-          {confirmReset ? '⚠️ Na pewno reset?' : '↺ Resetuj postęp'}
-        </button>
+        <div className="flash-deck-actions">
+          <button className="btn-study" onClick={onStart} disabled={!due}>Uruchom fiszki ({due})</button>
+          {!due && <p>Na teraz wszystko powtórzone. Możesz poczekać na kolejny termin albo zacząć od nowa.</p>}
+          <button className="btn-reset-hero" onClick={() => {
+            if (window.confirm(`Wyzerować postęp ${scope}? Wszystkie te karty wrócą do nauki. Tej zmiany nie można cofnąć.`)) onResetDeck()
+          }}>↺ Resetuj postęp {deck.id === 'flash-all' ? 'wszystkich fiszek' : 'działu'}</button>
+        </div>
       </div>
 
       <div className="card-list-section" style={{ marginTop: 20 }}>
@@ -45,7 +45,7 @@ export default function DeckOverview({ deck, cardStates, onBack, onResetDeck, on
                 title="Kliknij aby ustawić do powtórki teraz"
               >
                 <div className="card-row-content">
-                  <p className="card-row-q">{card.question}</p>
+                  <p className="card-row-q">{card.topic ?? card.question}</p>
                   {card.correct && card.options?.length > 0 && (
                     <p className="card-row-a">
                       Odp: <strong>{card.correct}</strong>
@@ -65,4 +65,3 @@ export default function DeckOverview({ deck, cardStates, onBack, onResetDeck, on
     </div>
   )
 }
-
