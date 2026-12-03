@@ -59,11 +59,13 @@ export default function HomeScreen({
   // All flashcards across all years — independent of year/session
   const allFlashDeck = useMemo(() => ({
     id: 'flash-all',
-    name: 'Fiszki',
+    name: 'Wszystkie działy',
     emoji: '🃏',
     color: '#0891b2',
     cards: flashDecks.flatMap(d => d.cards),
   }), [flashDecks])
+  const topicDecks = selectedMode === 'flash' ? [...flashDecks, allFlashDeck] : visibleDecks
+  const flashDue = allFlashDeck.cards.filter(c => cardStates[cardKey(c)].dueDate <= now).length
 
   const dueNowTotal = visibleDecks.reduce((s, d) => {
     return s + d.cards.filter(c => {
@@ -82,12 +84,8 @@ export default function HomeScreen({
     ? dueNowTotal
     : selectedMode === 'test'
       ? Math.min(testCount, testDeck.cards.length)
-      : allFlashDeck.cards.length
-  const secondaryLabel = selectedMode === 'srs'
-    ? 'Do powtórki'
-    : selectedMode === 'test'
-      ? 'W teście'
-      : 'W puli'
+      : flashDue
+  const secondaryLabel = selectedMode === 'test' ? 'W teście' : 'Do powtórki'
 
   return (
     <div className="home">
@@ -204,47 +202,33 @@ export default function HomeScreen({
               ? `Wybierz temat z roku ${selectedYear} (${selectedSessionLabel}), aby rozpocząć powtórki.`
               : selectedMode === 'test'
                 ? `Test uruchomi ${Math.min(testCount, testDeck.cards.length)} losowych pytan ze wszystkich tematow roku ${selectedYear} (${selectedSessionLabel}).`
-                : `Fiszki uruchamiają losowe zagadnienia z bazy niezależnej od roku i sesji. Pula: ${allFlashDeck.cards.length} fiszek.`}
+                : 'Zobacz zagadnienie, przypomnij sobie jego znaczenie i odwróć kartę, aby sprawdzić definicję.'}
           </p>
         </div>
       </div>
 
       {/* Deck list */}
       <section className="decks-section">
-        {selectedMode === 'flash' ? (
-          <div className="global-mode-panel">
-            <p className="global-mode-kicker">Wszystkie fiszki</p>
-            <h2 className="global-mode-title">Losowe fiszki</h2>
-            <p className="global-mode-text">
-              Pula obejmuje {allFlashDeck.cards.length} fiszek z bazy wiedzy. Karty będą dobierane losowo.
-            </p>
-            <button
-              className="btn-start-global"
-              onClick={() => onSelectDeck(allFlashDeck, 'flash')}
-              disabled={allFlashDeck.cards.length === 0}
-            >
-              Uruchom fiszki
-            </button>
-          </div>
-        ) : selectedMode === 'srs' ? (
+        {selectedMode !== 'test' ? (
           <>
-            <h2 className="section-title">Wybierz temat — {selectedYear} ({selectedSessionLabel})</h2>
-            {visibleDecks.length === 0 ? (
+            <h2 className="section-title">{selectedMode === 'flash' ? 'Wybierz dział fiszek' : `Wybierz temat — ${selectedYear} (${selectedSessionLabel})`}</h2>
+            {selectedMode === 'flash' && <p className="global-mode-text">Materiał egzaminacyjny do nauki, nie aktualne wytyczne kliniczne ani porada prawna.</p>}
+            {topicDecks.length === 0 ? (
               <div className="empty-year">
                 <p className="empty-year-icon">📭</p>
                 <p className="empty-year-text">Brak fiszek dla roku {selectedYear} ({selectedSessionLabel})</p>
               </div>
             ) : (
               <div className="deck-grid">
-                {visibleDecks.map(deck => {
+                {topicDecks.map(deck => {
                   const due = deck.cards.filter(c => { const s = cardStates[cardKey(c)]; return s && s.dueDate <= now }).length
                   const seen = deck.cards.filter(c => { const s = cardStates[cardKey(c)]; return s && s.repetitions >= 1 }).length
                   const progress = deck.cards.length > 0 ? Math.round((seen / deck.cards.length) * 100) : 0
                   return (
-                    <button key={deck.id} className="deck-card" style={{ '--deck-color': deck.color }} onClick={() => onSelectDeck(deck, 'srs')}>
+                    <button key={deck.id} className="deck-card" style={{ '--deck-color': deck.color }} onClick={() => onSelectDeck(deck, selectedMode)}>
                       <div className="deck-card-top">
                         <span className="deck-emoji">{deck.emoji}</span>
-                        {due > 0 && <span className="due-badge">{due}</span>}
+                        {due > 0 && <span className="due-badge" aria-label={`Do powtórki: ${due}`}>{due}</span>}
                       </div>
                       <h3 className="deck-card-name">{deck.name}</h3>
                       <p className="deck-card-count">{deck.cards.length} fiszek</p>
