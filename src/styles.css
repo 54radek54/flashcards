@@ -1380,8 +1380,9 @@ body {
   gap: 5px;
   justify-content: center;
   max-height: 56px;
-  overflow: hidden;
+  overflow-y: auto;
 }
+.ts-review-picker { display: none; }
 
 .ts-dot {
   width: 10px;
@@ -1613,6 +1614,18 @@ body {
 
 /* ── Mobile ── */
 @media (max-width: 480px) {
+  .ts-review-dots { display: none; }
+  .ts-review-nav { gap: 6px; }
+  .ts-review-nav .ts-nav-btn { min-height: 44px; padding: 8px; }
+  .ts-review-picker {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: white;
+  }
   .ts-wrap { padding: 0 12px 32px; }
   .ts-done-card { padding: 24px 18px; }
   .ts-done-score-ring { width: 120px; height: 120px; }
@@ -1776,6 +1789,24 @@ body {
 }
 
 /* ── Flashcard nav ───────────────────────────────────────────────────── */
+.flash-flip {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.flash-deck-actions {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.flash-deck-actions button {
+  min-height: 44px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash-flip .flashcard-inner { transition: none; }
+}
 .flash-nav {
   display: flex;
   align-items: center;
@@ -2022,6 +2053,8 @@ body {
 
 /* ── Responsive ──────────────────────────────────────────────────────── */
 @media (max-width: 480px) {
+  .flash-nav { gap: 8px; }
+  .flash-nav .btn-nav { min-height: 44px; padding: 8px 10px; }
   .home {
     padding: 14px 12px 32px;
   }
@@ -2417,4 +2450,3 @@ body {
 .repeat-count-label strong {
   color: #8b5cf6;
 }
-
