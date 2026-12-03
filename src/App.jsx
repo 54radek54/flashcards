@@ -14,7 +14,7 @@ import './styles.css'
 export default function App() {
   const decks = useMemo(() => getDecks(), [])
   const flashDecks = useMemo(() => getFlashDecks(), [])
-  const [cardStates, setCardStates] = useState(() => buildCardStates(decks, loadProgress()))
+  const [cardStates, setCardStates] = useState(() => buildCardStates([...decks, ...flashDecks], loadProgress()))
   const [view, setView] = useState({ mode: 'home', deck: null, studyMode: null })
 
   // Zachowujemy wybór roku/sesji/trybu między sesjami nauki
@@ -29,15 +29,18 @@ export default function App() {
     setCardStates(prev => ({ ...prev, [cardId]: updateCardAfterReview(prev[cardId], wasCorrect) }))
   }, [])
 
-  const handleResetDeck = useCallback((deckId) => {
-    const deck = decks.find(d => d.id === deckId)
-    if (!deck) return
+  const resetCards = useCallback((cards) => {
     setCardStates(prev => {
       const next = { ...prev }
-      deck.cards.forEach(card => { next[cardKey(card)] = freshState(cardKey(card)) })
+      cards.forEach(card => { next[cardKey(card)] = freshState(cardKey(card)) })
       return next
     })
-  }, [decks])
+  }, [])
+
+  const handleResetDeck = useCallback(deckId => {
+    const deck = decks.find(d => d.id === deckId)
+    if (deck) resetCards(deck.cards)
+  }, [decks, resetCards])
 
   const handleRescheduleCard = useCallback((cardId) => {
     setCardStates(prev => ({ ...prev, [cardId]: freshState(cardId) }))
@@ -52,7 +55,7 @@ export default function App() {
             selectedYear={selectedYear} setSelectedYear={setSelectedYear}
             selectedSession={selectedSession} setSelectedSession={setSelectedSession}
             selectedMode={selectedMode} setSelectedMode={setSelectedMode}
-            onSelectDeck={(deck, studyMode) => setView({ mode: 'study', deck, studyMode })}
+            onSelectDeck={(deck, studyMode) => setView({ mode: studyMode === 'flash' ? 'deck' : 'study', deck, studyMode })}
             onShowRepeats={() => setView({ mode: 'repeats', deck: null, studyMode: null })}
           />
         )}
@@ -60,7 +63,8 @@ export default function App() {
           <DeckOverview
             deck={view.deck} cardStates={cardStates}
             onBack={() => setView({ mode: 'home', deck: null, studyMode: null })}
-            onResetDeck={handleResetDeck}
+            onResetDeck={() => resetCards(view.deck.cards)}
+            onStart={() => setView({ ...view, mode: 'study' })}
             onRescheduleCard={handleRescheduleCard}
           />
         )}
@@ -75,8 +79,9 @@ export default function App() {
             onBack={() => setView({ mode: 'home', deck: null, studyMode: null })} />
         )}
         {view.mode === 'study' && view.deck && view.studyMode === 'flash' && (
-          <FlashcardSession deck={view.deck}
-            onBack={() => setView({ mode: 'home', deck: null, studyMode: null })} />
+          <FlashcardSession deck={view.deck} cardStates={cardStates}
+            onUpdateCard={handleUpdateCard} onMarkWrong={handleRescheduleCard}
+            onBack={() => setView({ ...view, mode: 'deck' })} />
         )}
         {view.mode === 'repeats' && (
           <RepeatReport decks={decks}
